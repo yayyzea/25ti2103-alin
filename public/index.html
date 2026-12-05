@@ -39,6 +39,7 @@
 
   <div class="topbar">
     <span id="status">Belum login</span>
+    <span id="save-count">Jumlah penyimpanan: 0</span>
     <div class="topbar-right">
       <span id="save-msg"></span>
       <button id="btn-save" disabled>💾 Simpan ke SQLite</button>
@@ -61,6 +62,7 @@
     const loginBox = document.getElementById('login-box');
     const loginErr = document.getElementById('login-error');
     const statusEl = document.getElementById('status');
+    const saveCountEl = document.getElementById('save-count');
     const hudEl = document.getElementById('hud');
     const saveMsgEl = document.getElementById('save-msg');
     const loginBtn = document.getElementById('btn-go');
@@ -140,6 +142,8 @@
         const wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
         const userId = data.user_id;
+        saveCountEl.textContent =
+          `Jumlah penyimpanan: ${data.save_count}`;
         upassInput.value = '';
         saveMsgEl.textContent = '';
 
@@ -211,6 +215,8 @@
         }
         saveMsgEl.style.color = '#9ece6a';
         saveMsgEl.textContent = 'Progres tersimpan di game.db.';
+        saveCountEl.textContent =
+          `Jumlah penyimpanan: ${Number(data.save_count)}`;
         setTimeout(() => {
           if (saveMsgEl.textContent === 'Progres tersimpan di game.db.') {
             saveMsgEl.textContent = '';
