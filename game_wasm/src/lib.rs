@@ -11,7 +11,7 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Wind Zone (Arus Angin ke Kanan)
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -21,7 +21,7 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -40,6 +40,9 @@ pub struct GameEngine {
     player_vel: Vec2,
     trainer_pos: Vec2,
     trainer_dir: Vec2,
+    patrol_start: Vec2,
+    patrol_end: Vec2,
+    patrol_to_end: bool,
     spotted: bool,
     input_mask: u8,
 }
@@ -48,12 +51,19 @@ pub struct GameEngine {
 impl GameEngine {
     #[wasm_bindgen(constructor)]
     pub fn new(pos_x: f32, pos_y: f32) -> Self {
+        // Jalur patroli Trainer di baris ke-6 (bebas dinding)
+        let patrol_start = Vec2::new(192.0, 96.0);
+        let patrol_end = Vec2::new(96.0, 96.0);
+
         let mut engine = Self {
             buffer: vec![0; WIDTH * HEIGHT * 4],
             player_pos: Vec2::new(pos_x, pos_y),
             player_vel: Vec2::new(0.0, 0.0),
-            trainer_pos: Vec2::new(176.0, 96.0),
+            trainer_pos: patrol_start,
             trainer_dir: Vec2::new(-1.0, 0.0),
+            patrol_start,
+            patrol_end,
+            patrol_to_end: true,
             spotted: false,
             input_mask: 0,
         };
@@ -98,12 +108,19 @@ impl GameEngine {
 
         let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
         if tile == 2 {
+            // Lantai es: interpolasi momentum
             if input.norm() > 0.0 {
                 let target = input.normalize().scale(1.6);
                 self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
             }
         } else {
             self.player_vel = input.normalize().scale(1.5);
+        }
+
+        // OPSI 1: Wind Zone (penjumlahan vektor gaya dorong konstan w = (0.9, 0.0))
+        if tile == 3 {
+            let wind_force = Vec2::new(0.9, 0.0);
+            self.player_vel = self.player_vel.add(wind_force);
         }
 
         let mut next = self.player_pos.add(self.player_vel);
@@ -116,6 +133,21 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+
+        // OPSI 2: NPC Trainer Patroli (pengurangan & normalisasi vektor arah)
+        let target = if self.patrol_to_end {
+            self.patrol_end
+        } else {
+            self.patrol_start
+        };
+        let to_target = target.sub(self.trainer_pos);
+        if to_target.norm() < 1.5 {
+            self.patrol_to_end = !self.patrol_to_end;
+        } else {
+            let move_dir = to_target.normalize();
+            self.trainer_dir = move_dir;
+            self.trainer_pos = self.trainer_pos.add(move_dir.scale(0.6));
+        }
 
         self.spotted = trainer_can_see(
             self.trainer_pos,
@@ -160,17 +192,48 @@ impl GameEngine {
         }
     }
 
+    // Helper OPSI 4: Menggambar garis sinar vektor dari titik pusat Trainer
+    fn draw_ray(&mut self, origin: Vec2, dir: Vec2, length: f32, rgba: [u8; 4]) {
+        let steps = length as i32;
+        for i in 0..=steps {
+            let p = origin.add(dir.scale(i as f32));
+            let (px, py) = (p.x.round() as i32, p.y.round() as i32);
+            if px >= 0 && px < WIDTH as i32 && py >= 0 && py < HEIGHT as i32 {
+                let idx = ((py as usize) * WIDTH + (px as usize)) * 4;
+                self.buffer[idx..idx + 4].copy_from_slice(&rgba);
+            }
+        }
+    }
+
     fn render(&mut self) {
         for ty in 0..10 {
             for tx in 0..15 {
                 let c = match MAP[ty][tx] {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [75, 195, 185, 255], // OPSI 1: Warna cyan/toska untuk Wind Zone
                     _ => [130, 200, 100, 255],
                 };
                 self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
             }
         }
+
+        // OPSI 4: Visualisasi Vektor Arah Pandang & Batas Kerucut FOV (60 derajat -> +-30 derajat)
+        let trainer_center = Vec2::new(self.trainer_pos.x + 8.0, self.trainer_pos.y + 8.0);
+        let half_fov_rad = 30.0_f32.to_radians();
+        let (sin_a, cos_a) = half_fov_rad.sin_cos();
+        let left_cone = Vec2::new(
+            self.trainer_dir.x * cos_a - self.trainer_dir.y * sin_a,
+            self.trainer_dir.x * sin_a + self.trainer_dir.y * cos_a,
+        );
+        let right_cone = Vec2::new(
+            self.trainer_dir.x * cos_a + self.trainer_dir.y * sin_a,
+            -self.trainer_dir.x * sin_a + self.trainer_dir.y * cos_a,
+        );
+        self.draw_ray(trainer_center, left_cone, 72.0, [255, 120, 120, 255]);
+        self.draw_ray(trainer_center, right_cone, 72.0, [255, 120, 120, 255]);
+        self.draw_ray(trainer_center, self.trainer_dir, 72.0, [255, 235, 90, 255]);
+
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
         self.draw_rect(tx + 2, ty + 2, 12, 12, [40, 80, 220, 255]);
         // Indikator arah hadap Trainer
