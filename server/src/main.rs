@@ -49,7 +49,7 @@ struct AuthRes {
     user_id: i64,
     pos_x: f32,
     pos_y: f32,
-    save_cunt: i64,
+    save_count: i64,
 }
 
 #[derive(Serialize)]
