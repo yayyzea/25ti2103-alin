@@ -168,3 +168,9 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+---
+
+## 8. Penjelasan Modifikasi Vektor (Opsi 1, 2, 3, dan 4)
+ 
+Pada `game_wasm/src/lib.rs` saya menambahkan Wind Zone (tile `3`) yang menambahkan vektor dorong konstan `w = (0.9, 0)` ke kecepatan pemain setiap frame (`v' = v + w`, penjumlahan vektor). Dua NPC Trainer berpatroli antara titik `p1` dan `p2`; arah hadapnya selalu `trainer_dir = (p - pos) / ‖p - pos‖` (vektor selisih yang dinormalisasi), dan keduanya memakai FOV serta jangkauan berbeda (60° / 72 px dan 100° / 56 px) pada `trainer_can_see` yang menghitung `cos θ` dari hasil kali titik. `MAP` dirancang ulang menjadi puzzle lantai es (interpolasi kecepatan `v += (target - v) · 0.1`) dengan dinding rintangan sehingga tabrakan memakai `slide_along_wall` (`v - proj_n(v)`). Vektor arah hadap dan dua sisi kerucut FOV (arah dirotasi ±fov/2) digambar langsung di framebuffer lewat `draw_ray`. Pengujian di game: pemain terdorong ke kanan di zona cyan, meluncur di es, bergeser sepanjang dinding tanpa menempel, dan tanda `!` muncul tepat saat pemain masuk kerucut salah satu Trainer.
