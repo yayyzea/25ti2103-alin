@@ -23,6 +23,9 @@
     #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; font-size: 11px; color: #a9b1d6; margin: 2px 0 0; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 14px; height: 14px; border-radius: 2px; border: 1px solid #414868; display: inline-block; }
     #save-msg { color: #9ece6a; font-size: 12px; }
   </style>
 </head>
@@ -48,6 +51,15 @@
   <div class="screen">
     <canvas id="gba" width="240" height="160"></canvas>
     <p id="hud" style="font-size:12px;color:#a9b1d6;text-align:center;">Login untuk mulai bermain.</p>
+    <div class="legend">
+      <span><i style="background:#82c864"></i>Rumput (normal)</span>
+      <span><i style="background:#2d5a37"></i>Dinding (rintangan)</span>
+      <span><i style="background:#a5e1fa"></i>Lantai es (licin)</span>
+      <span><i style="background:#3caaa5"></i>Wind zone (dorong &rarr;)</span>
+      <span><i style="background:#e13737"></i>Pemain</span>
+      <span><i style="background:#2850dc"></i>Trainer A</span>
+      <span><i style="background:#963cc8"></i>Trainer B</span>
+    </div>
   </div>
   <div class="controls">
     <div class="dpad">
@@ -129,10 +141,6 @@
           loginErr.textContent = data.error || 'Login gagal.';
           return;
         }
-        const data = await resp.json();
-
-        saveCountEl.textContent =
-          `Jumlah penyimpanan: ${data.save_count}`;
 
         let wasmMod;
         try {
@@ -217,6 +225,7 @@
           saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
           return;
         }
+        const data = await resp.json();
         saveMsgEl.style.color = '#9ece6a';
         saveMsgEl.textContent = 'Progres tersimpan di game.db.';
         saveCountEl.textContent =
@@ -236,4 +245,4 @@
     });
   </script>
 </body>
-</html>
+</html
