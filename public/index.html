@@ -129,6 +129,10 @@
           loginErr.textContent = data.error || 'Login gagal.';
           return;
         }
+        const data = await resp.json();
+
+        saveCountEl.textContent =
+          `Jumlah penyimpanan: ${data.save_count}`;
 
         let wasmMod;
         try {
