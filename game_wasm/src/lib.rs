@@ -26,6 +26,59 @@ const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
+
+// ---------------------------------------------------------------------------
+// Sprite 16x16 (piksel-art). '.' = transparan.
+// o = outline, p = pink, l = kilau, e = mata, w = kilau mata, b = pipi,
+// m = mulut, r = kaki merah.  Topi polisi: n = warna topi (per Trainer),
+// d = bayangan topi, g = lencana emas, k = visor hitam.
+// ---------------------------------------------------------------------------
+const KIRBY: [&str; 16] = [
+    "................",
+    ".....oooooo.....",
+    "...oopppppppoo..",
+    "..oppllpppppppo.",
+    ".oppppppppppppo.",
+    ".opppewppewpppo.",
+    ".opppeeppeepppo.",
+    ".opppeeppeepppo.",
+    ".opbbppmmppbbpo.",
+    "oppppppppppppppo",
+    ".oppppppppppppo.",
+    "..oppppppppppo..",
+    "...ooppppppoo...",
+    ".orrrrroorrrrro.",
+    ".oooooo..oooooo.",
+    "................",
+];
+
+// Topi polisi, ditumpuk di atas kepala Kirby ('.' = biarkan piksel Kirby)
+const POLICE_HAT: [&str; 5] = [
+    "....dddddddd....",
+    "...dnnnnnnnnd...",
+    "...dnnnggnnnd...",
+    "..dnnnnggnnnnd..",
+    ".kkkkkkkkkkkkkk.",
+];
+
+fn kirby_color(c: char) -> Option<[u8; 4]> {
+    match c {
+        'o' => Some([92, 36, 64, 255]),
+        'p' => Some([255, 170, 200, 255]),
+        'l' => Some([255, 218, 232, 255]),
+        'e' => Some([28, 30, 90, 255]),
+        'w' => Some([255, 255, 255, 255]),
+        'b' => Some([255, 105, 150, 255]),
+        'm' => Some([190, 40, 70, 255]),
+        'r' => Some([222, 52, 84, 255]),
+        _ => None,
+    }
+}
+
+fn shade(c: [u8; 4], f: f32) -> [u8; 4] {
+    [(c[0] as f32 * f) as u8, (c[1] as f32 * f) as u8, (c[2] as f32 * f) as u8, 255]
+}
+
 const DEFAULT_SPAWN: (f32, f32) = (32.0, 112.0);
 
 #[allow(dead_code)]
@@ -299,6 +352,30 @@ impl GameEngine {
         }
     }
 
+    fn draw_kirby(&mut self, ox: i32, oy: i32, hat: Option<[u8; 4]>) {
+        for (y, row) in KIRBY.iter().enumerate() {
+            for (x, c) in row.chars().enumerate() {
+                if let Some(rgba) = kirby_color(c) {
+                    self.set_px(ox + x as i32, oy + y as i32, rgba);
+                }
+            }
+        }
+        if let Some(hat_color) = hat {
+            for (y, row) in POLICE_HAT.iter().enumerate() {
+                for (x, c) in row.chars().enumerate() {
+                    let rgba = match c {
+                        'n' => hat_color,
+                        'd' => shade(hat_color, 0.55),
+                        'g' => [255, 215, 60, 255],
+                        'k' => [25, 25, 35, 255],
+                        _ => continue,
+                    };
+                    self.set_px(ox + x as i32, oy + y as i32, rgba);
+                }
+            }
+        }
+    }
+
     fn render(&mut self) {
         for ty in 0..10 {
             for tx in 0..15 {
@@ -321,23 +398,15 @@ impl GameEngine {
             self.draw_ray(center, dir, range, [255, 235, 90, 255]);
 
             let (tx, ty) = (pos.x as i32, pos.y as i32);
-            self.draw_rect(tx + 2, ty + 2, 12, 12, body);
-            // Indikator arah hadap Trainer
-            let face_x = tx + 7 + (dir.x * 4.0) as i32;
-            let face_y = ty + 7 + (dir.y * 4.0) as i32;
-            self.draw_rect(face_x, face_y, 2, 2, [255, 235, 120, 255]);
+            // Kirby bertopi polisi (warna topi = warna Trainer)
+            self.draw_kirby(tx, ty, Some(body));
 
             if spotted {
                 self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
                 self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
             }
         }
-        self.draw_rect(
-            self.player_pos.x as i32 + 2,
-            self.player_pos.y as i32 + 2,
-            12,
-            12,
-            [225, 55, 55, 255],
-        );
+        // Pemain = Kirby
+        self.draw_kirby(self.player_pos.x as i32, self.player_pos.y as i32, None);
     }
 }
