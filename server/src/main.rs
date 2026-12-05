@@ -311,7 +311,7 @@ async fn save_progress(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<SaveReq>,
-) -> Result<&'static str, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let user_id = {
         let sessions = lock(&state.sessions)?;
         session_token(&headers)
@@ -341,5 +341,13 @@ async fn save_progress(
             "Progres tersimpan untuk akun ini tidak ditemukan.",
         ));
     }
-    Ok("OK")
+    let save_count: i64 = conn.query_row(
+        "SELECT save_count FROM player_saves WHERE user_id = ?1",
+        [user_id],
+        |row| row.get(0),
+    ).map_err(internal_error)?;
+    
+    Ok(Json(serde_json::json!({
+        "save_count": save_count
+    })))
 }
