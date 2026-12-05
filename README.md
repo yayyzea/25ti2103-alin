@@ -1,5 +1,10 @@
 # Vector Valley - Starter Kit Aljabar Linear (Bab 3)
 
+### Kelompok 1 (2D-D4)
+### 251524105 - Ivanka Bunga Aulia 
+### 251524123 - Syadida Tsaqifa Nada
+### 251524124 - Zahra Azkiya Rahmani
+
 Proyek pembelajaran berbasis proyek (*Project-Based Learning*) menggunakan game RPG bergaya Game Boy Advance ($240 \times 160$ piksel) yang berjalan di peramban dengan **Rust + WebAssembly (WASM)** dan menggunakan **Axum + SQLite** di sisi server.
 
 Mahasiswa bertugas mengimplementasikan fondasi matematika **Bab 3: Ruang Vektor Euclidean** (*Elementary Linear Algebra* - Howard Anton), memodifikasi mekanik game berbasis vektor, serta memperbarui skema basis data SQLite untuk menyimpan progres permainan.
